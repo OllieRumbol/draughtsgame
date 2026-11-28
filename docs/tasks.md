@@ -413,6 +413,11 @@ Goal: the new web app is live, checked for accessibility, and signed off by the 
     - The owner has been told that the API's stage 3 (removing `Version`) can now go ahead in the API repository.
   - Verify: `gh secret list` shows no secret; `git ls-remote --heads origin gh-pages` shows nothing; the live site still serves the new app
   - Notes:
+    - Checkpoint, 2026-11-28: waiting for the owner to delete the three secrets and the `gh-pages` branch.
+    - Checked before the owner's steps: Pages builds from GitHub Actions (`build_type` is `workflow`), `gh-pages` has no protection, and no ruleset targets it. The `github-pages` environment allows `main` only.
+    - `README.md` already gives only the Actions rollback, so it stays true after `gh-pages` is deleted. No code or document change other than this file.
+    - The owner was told in the T22 report that the API's stage 3 can go ahead (the API's spec 6.1.1 item 5).
+    - Next step: run `Verify`, then tick this task on this branch.
 
 - [ ] **T23 — Check the definition of done**
   - Refs: spec 9
