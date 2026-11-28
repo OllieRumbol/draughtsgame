@@ -404,7 +404,7 @@ Goal: the new web app is live, checked for accessibility, and signed off by the 
     - Rollback until T22: point Pages back to the `gh-pages` branch. `README.md` gives the lasting rollback: revert, or re-run a run less than 30 days old.
     - Evidence: pull request #88.
 
-- [ ] **T22 — Remove the old release path (manual)**
+- [x] **T22 — Remove the old release path (manual)**
   - Refs: spec 6.5 item 5, spec 9, plan 6 (CI credentials), plan 8.3 (after the release)
   - Depends on: T21
   - Done when:
@@ -413,6 +413,11 @@ Goal: the new web app is live, checked for accessibility, and signed off by the 
     - The owner has been told that the API's stage 3 (removing `Version`) can now go ahead in the API repository.
   - Verify: `gh secret list` shows no secret; `git ls-remote --heads origin gh-pages` shows nothing; the live site still serves the new app
   - Notes:
+    - The owner deleted the three secrets and the `gh-pages` branch on 2026-11-28. `Verify` at 18:42 UTC: no secret, no `gh-pages` head, live site HTTP 200 with the new app.
+    - The Pages API still lists `gh-pages` as `source.branch`, but `build_type` is `workflow`, so Pages does not use it.
+    - `README.md` already gave only the Actions rollback, so no other file changed.
+    - The owner was told that the API's stage 3 (removing `Version`, the API's spec 6.1.1 item 5) can go ahead. The API repository has no task for it yet.
+    - Evidence: pull request #89.
 
 - [ ] **T23 — Check the definition of done**
   - Refs: spec 9
