@@ -6,8 +6,6 @@ Two people can play on one device, or one person can play against the computer a
 
 Play it at <https://ollierumbol.github.io/draughtsgame>.
 
-> **The site is being rebuilt.** Until the release, the live site runs the old game, and a merge to `main` does not deploy. `docs/tasks.md` shows the progress.
-
 ## Documents
 
 | Document | What it holds |
@@ -45,13 +43,31 @@ The dev server forwards requests for `/api` to the live API, so games against th
 | `npm run test` | Runs the unit and component tests once |
 | `npm run check` | Runs the type check, lint, format check, tests and build. Run it before you open a pull request. |
 | `npm run audit` | Fails on any known vulnerability that is not approved in [`docs/audit-exceptions.md`](docs/audit-exceptions.md) |
+| `npm run e2e` | Builds the site, then runs the Playwright end-to-end tests in `e2e/` against `vite preview` |
 | `npm run format` | Formats the code with Prettier |
 | `npm run build` | Builds the site into `dist/` |
 | `npm run preview` | Serves the build from `dist/` on your computer |
 
 ## Deployment
 
-GitHub Actions builds the site and deploys it to GitHub Pages. `docs/plan.md`, section 8, describes the workflow, the switch from the old site, and how to roll back.
+The workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) deploys the site to GitHub Pages:
+
+1. Every pull request runs the `check` job (audit, type check, lint, format check, tests and build) and then the `e2e` job.
+2. A merge to `main` runs the same two jobs. When both pass, the `deploy` job publishes the build that the end-to-end tests ran against.
+3. A failed `check` or `e2e` job stops the deploy. The live site keeps the last good version.
+
+The `deploy` job runs only on `main`, and only when the repository variable `DEPLOY_ENABLED` is `true`. To stop all deploys, set it to `false` in Settings → Secrets and variables → Actions → Variables.
+
+To deploy `main` again without a new commit, open Actions → CI → Run workflow, and choose `main`.
+
+### Rollback
+
+Use one of these:
+
+* **Revert the pull request** that caused the problem, and merge the revert. The merge deploys the reverted site.
+* **Re-run an earlier run.** In Actions → CI, open a successful run on `main` from before the problem, and choose "Re-run all jobs". A re-run builds and deploys that run's commit, not the newest one. GitHub lets you re-run a run for up to 30 days only.
+
+`docs/plan.md`, section 8, describes the workflow and the release in more detail.
 
 ## Licence
 
