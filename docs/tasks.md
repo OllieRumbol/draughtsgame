@@ -397,7 +397,10 @@ Goal: the new web app is live, checked for accessibility, and signed off by the 
     - The browser's network view shows `Difficulty` and `Board` only in the GetNextMove requests. The API's logs show status 200 for the games played, and no failed request. The logs do not record `Difficulty` (the API's plan section 5).
     - `README.md` is true for the released project, including deployment and rollback.
   - Verify: the live site loads the new app, and the browser's network view shows `Difficulty` and `Board` only in GetNextMove requests; then the API's request log query (its plan section 5) returns rows with status 200 for the games played
-  - Notes: Rollback until T22: point Pages back to the `gh-pages` branch.
+  - Notes:
+    - Rollback until T22: point Pages back to the `gh-pages` branch.
+    - Checkpoint, 2026-11-28. Done: `README.md` updated (banner removed, `npm run e2e` added, deployment and rollback written out). A probe re-run of the last `main` run checks the README's claim that a re-run rebuilds its own commit's site artifact; `DEPLOY_ENABLED` was unset, so its deploy was skipped. A watcher logs the Pages source and what the live site serves, every 15 seconds, to measure the gap.
+    - Next: the owner does plan 8.3 release steps 2.2 to 2.4 (in the pull request). Then Claude checks the live site and the network requests, runs the API log query read-only, records the gap and ticks the task.
 
 - [ ] **T22 — Remove the old release path (manual)**
   - Refs: spec 6.5 item 5, spec 9, plan 6 (CI credentials), plan 8.3 (after the release)
