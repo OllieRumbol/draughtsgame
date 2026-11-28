@@ -76,7 +76,14 @@ async function openComputerState(page: Page, state: ComputerState): Promise<void
 
 // axe runs on the page's timers. While the page's clock is stopped to hold the computer's move, the clock moves on
 // 1 ms at a time until axe has finished. The move takes 380 ms of the page's time, so it is still being shown.
+// In Chromium, each step of the clock reaches every page in the browser context. By default, axe opens a blank page in
+// the same context to join its results, then closes it. A step while that page closes fails with "Target page, context
+// or browser has been closed" (T24). Legacy mode runs axe in the game's page alone. It does not test cross-origin
+// frames, and the web app has none.
 async function analyzeOnStoppedClock(page: Page, axe: AxeBuilder): Promise<Awaited<ReturnType<AxeBuilder["analyze"]>>> {
+  axe.setLegacyMode();
+  const openedPages: Page[] = [];
+  page.context().on("page", (opened) => openedPages.push(opened));
   let finished = false;
   const analysis = axe.analyze().finally(() => {
     finished = true;
@@ -90,6 +97,8 @@ async function analyzeOnStoppedClock(page: Page, axe: AxeBuilder): Promise<Await
     throw new Error("axe did not finish within 300 ms of the page's time, so the computer's move would have ended.");
   }
   const results = await analysis;
+  // Without this check, a page opened by axe makes the test fail only now and then.
+  expect(openedPages.length, "axe opened another page while the clock was stepped").toBe(0);
   await expect(page.getByText("The computer is moving", { exact: true })).toBeVisible();
   return results;
 }
