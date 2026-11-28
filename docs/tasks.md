@@ -387,7 +387,7 @@ Goal: the new web app is live, checked for accessibility, and signed off by the 
     - Firefox does not start on this machine; the required `e2e` check runs it in CI.
     - Evidence: pull request #87.
 
-- [ ] **T21 — Release the new web app (manual)**
+- [x] **T21 — Release the new web app (manual)**
   - Refs: spec 2.5, spec 3 goals 2 and 7, spec 9, plan 6 (secrets), plan 8.1, plan 8.3 (release), risk 1
   - Depends on: T3, T20
   - Done when:
@@ -398,9 +398,11 @@ Goal: the new web app is live, checked for accessibility, and signed off by the 
     - `README.md` is true for the released project, including deployment and rollback.
   - Verify: the live site loads the new app, and the browser's network view shows `Difficulty` and `Board` only in GetNextMove requests; then the API's request log query (its plan section 5) returns rows with status 200 for the games played
   - Notes:
-    - Rollback until T22: point Pages back to the `gh-pages` branch.
-    - Checkpoint, 2026-11-28. Done: `README.md` updated (banner removed, `npm run e2e` added, deployment and rollback written out). A probe re-run of the last `main` run checks the README's claim that a re-run rebuilds its own commit's site artifact; `DEPLOY_ENABLED` was unset, so its deploy was skipped. A watcher logs the Pages source and what the live site serves, every 15 seconds, to measure the gap.
-    - Next: the owner does plan 8.3 release steps 2.2 to 2.4 (in the pull request). Then Claude checks the live site and the network requests, runs the API log query read-only, records the gap and ticks the task.
+    - Released 2026-11-28: Pages source changed at 18:08:40 UTC; run 46174394324 (commit 64edb7e) was live at 18:14:58 UTC. The old site stayed up through the 6-minute gap.
+    - Live GetNextMove sends `Difficulty` and `Board` only (a `fetch` wrapper in the page; the network reader missed the cross-origin call). API logs over 1 day: GetNextMove 47 × 200, GetPotentialMoves 2 × 200, 0 lines with `Difficulty`.
+    - The owner played each level and a two-player game on a phone and a desktop, with no problems.
+    - Rollback until T22: point Pages back to the `gh-pages` branch. `README.md` gives the lasting rollback: revert, or re-run a run less than 30 days old.
+    - Evidence: pull request #88.
 
 - [ ] **T22 — Remove the old release path (manual)**
   - Refs: spec 6.5 item 5, spec 9, plan 6 (CI credentials), plan 8.3 (after the release)
