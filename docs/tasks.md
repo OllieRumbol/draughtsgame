@@ -419,7 +419,7 @@ Goal: the new web app is live, checked for accessibility, and signed off by the 
     - The owner was told that the API's stage 3 (removing `Version`, the API's spec 6.1.1 item 5) can go ahead. The API repository has no task for it yet.
     - Evidence: pull request #89.
 
-- [ ] **T23 — Check the definition of done**
+- [x] **T23 — Check the definition of done**
   - Refs: spec 9
   - Depends on: T22
   - Done when:
@@ -427,11 +427,11 @@ Goal: the new web app is live, checked for accessibility, and signed off by the 
     - `npm outdated` lists no direct dependency other than the holds in plan 3.5 decision 1 and releases less than 7 days old (plan 3.5 decision 14), and `npm run audit` passes.
   - Verify: `npm ci`, `npm run audit`, `npm run check` and `npm run e2e`; then each spec 9 item ticked in the pull request, with its evidence
   - Notes:
-    - Owner's approval, 2026-11-28: the second "Done when" item also allows releases less than 7 days old (plan 3.5 decision 14). Besides TypeScript, `npm outdated` listed 11 patch and minor releases, each 1 to 5 days old. Dependabot proposes them after the 7-day wait.
-    - Every spec 9 item is checked. The evidence is in the pull request.
-    - Firefox does not start on this machine; the required `e2e` check runs it in CI.
-    - Found in CI: the axe test "The computer moving" (Chromium) failed in 4 runs from 25 to 28 November with "clock.runFor: Target page, context or browser has been closed", and passed on the next run. Not fixed here; the owner decides whether a new task fixes it.
+    - Owner's approval, 2026-11-28: the second "Done when" item also allows releases less than 7 days old (plan 3.5 decision 14). Besides TypeScript, `npm outdated` listed 11 patch and minor releases, each 1 to 5 days old.
+    - Every spec 9 item is checked. Firefox does not start on this machine; the required `e2e` check runs it in CI.
+    - Found in CI: the axe test "The computer moving" (Chromium) failed in 4 runs from 25 to 28 November ("Target page, context or browser has been closed"). Not fixed here; the owner decides whether a new task fixes it.
     - After this task, suggest `/retrospective`.
+    - Evidence: pull request #90.
 
 ---
 
