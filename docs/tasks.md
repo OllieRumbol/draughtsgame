@@ -424,9 +424,14 @@ Goal: the new web app is live, checked for accessibility, and signed off by the 
   - Depends on: T22
   - Done when:
     - Each item in spec 9 is checked, and the evidence for each is listed in the pull request.
-    - `npm outdated` lists no direct dependency other than the holds in plan 3.5 decision 1, and `npm run audit` passes.
+    - `npm outdated` lists no direct dependency other than the holds in plan 3.5 decision 1 and releases less than 7 days old (plan 3.5 decision 14), and `npm run audit` passes.
   - Verify: `npm ci`, `npm run audit`, `npm run check` and `npm run e2e`; then each spec 9 item ticked in the pull request, with its evidence
-  - Notes: After this task, suggest `/retrospective`.
+  - Notes:
+    - Owner's approval, 2026-11-28: the second "Done when" item also allows releases less than 7 days old (plan 3.5 decision 14). Besides TypeScript, `npm outdated` listed 11 patch and minor releases, each 1 to 5 days old. Dependabot proposes them after the 7-day wait.
+    - Every spec 9 item is checked. The evidence is in the pull request.
+    - Firefox does not start on this machine; the required `e2e` check runs it in CI.
+    - Found in CI: the axe test "The computer moving" (Chromium) failed in 4 runs from 25 to 28 November with "clock.runFor: Target page, context or browser has been closed", and passed on the next run. Not fixed here; the owner decides whether a new task fixes it.
+    - After this task, suggest `/retrospective`.
 
 ---
 
