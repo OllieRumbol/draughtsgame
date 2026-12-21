@@ -4,6 +4,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  /* Fills its row. The grid's own stretch is not enough: WebKit 27.2 (Playwright build 2405) loses it when a square
+     changes, so the square drops to 0 px high and takes no clicks. */
+  height: 100%;
   margin: 0;
   padding: 0;
   border: 0;
