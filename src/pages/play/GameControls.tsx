@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 import { type GameState, canUndo } from "@/game/game-state";
 import type { Tips } from "@/hooks/useTips";
 import buttons from "@/styles/buttons.module.css";
@@ -25,6 +25,17 @@ export function GameControls({ game, dispatch, onFocusBoard, tips }: GameControl
   const hasFailed = game.phase.kind === "computerFailed";
   const undoAvailable = canUndo(game);
   const newGameRef = useRef<HTMLButtonElement>(null);
+
+  // The computer can win while the person has tabbed to Show tips or Give up. Hand off focus
+  // just before the focused button disappears, leaving focus on the board or Undo alone.
+  const focusOnRemoval = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    return () => {
+      if (document.activeElement === button) {
+        newGameRef.current?.focus();
+      }
+    };
+  }, []);
 
   // Undo stays in place when it is not available, and says so, rather than going away (spec section 6.1.7, item 6).
   // After Give up it stays too, shown as not available, as the design shows.
@@ -67,6 +78,7 @@ export function GameControls({ game, dispatch, onFocusBoard, tips }: GameControl
       )}
       {!isOver && (
         <button
+          ref={focusOnRemoval}
           type="button"
           className={`${buttons.secondary} ${styles.control}`}
           aria-pressed={tips.status === "loading" || tips.status === "shown"}
@@ -87,7 +99,12 @@ export function GameControls({ game, dispatch, onFocusBoard, tips }: GameControl
         Undo
       </button>
       {!isOver && (
-        <button type="button" className={`${buttons.secondary} ${styles.control}`} onClick={giveUp}>
+        <button
+          ref={focusOnRemoval}
+          type="button"
+          className={`${buttons.secondary} ${styles.control}`}
+          onClick={giveUp}
+        >
           Give up
         </button>
       )}

@@ -91,6 +91,25 @@ describe("a game the computer starts", () => {
 // Plan section 7.2, test 23: the computer's move is shown one jump at a time, with each captured piece removed at its
 // own jump, then the last-move mark (spec section 6.1.5, items 4, 6, 7 and 9).
 describe("showing the computer's move", () => {
+  it.each([
+    ["Show tips", "New game"],
+    ["Give up", "New game"],
+    ["Undo", "Undo"],
+  ])("keeps a visible focus target when the computer wins with focus on %s", async (before, after) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    saveWaitingForTheComputer(boardWith([5, 2, M2], [7, 0, M1]));
+    answerWith(apiMove(at(5, 2), at(7, 0), [at(6, 1)]));
+    renderApp("#/");
+    screen.getByRole("button", { name: before }).focus();
+
+    // Let the computer take the last piece and finish the crowning animation.
+    await act(() => vi.advanceTimersByTimeAsync(900));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.queryByRole("button", { name: "Give up" })).toBeNull();
+    expect(screen.getByRole("button", { name: after })).toHaveFocus();
+  });
+
   it("shows a two-jump chain one jump at a time, with the pause, then marks the move (example 15)", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     saveWaitingForTheComputer(boardWith([0, 1, M2], [1, 2, M1], [3, 4, M1], [7, 0, M1]));
