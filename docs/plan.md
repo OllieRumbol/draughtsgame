@@ -1,9 +1,9 @@
-# Draughts Game web app redesign — Plan
+# Draughts Game web app — Plan
 
 > **What this document is for:** It answers *how will we build it?* It turns the approved requirements in spec.md into a design, and it is agreed before any code is written.
 
 Status: Approved
-Last updated: 2026-11-27 (section 3.6: the status note, the wordmark, the status mark and For Ernest on About, approved in T20)
+Last updated: 2027-01-02
 
 ---
 
@@ -35,6 +35,14 @@ Chosen: rebuild in the same repository. The old app stays live from the `gh-page
 | Next.js | Server rendering and server routes | GitHub Pages cannot run server code. The site has no search-engine need. |
 
 Chosen: Vite.
+
+### 1.2 Rule options
+
+The rule options (spec section 2.7) are a second, smaller piece of work on the finished app. It has three steps:
+
+1. **Rules and state.** The rules module, the reducer and the saved game take the options. No screen sets them yet, so the game does not change for a player.
+2. **API.** The service sends both fields. This needs the API release first (spec section 8, item 7).
+3. **Screens.** Game setup, the status card, the announcements and How to play. Players can use the options from here.
 
 ---
 
@@ -144,13 +152,17 @@ export type Move = {
 #### 3.3.2 Rules (`src/game/rules.ts`, `src/game/path.ts`)
 
 ```ts
-export function legalMoves(board: Board, player: Player): Move[];
-export function hasMove(board: Board, player: Player): boolean;
+// The two rule options (spec section 2.7).
+export type RuleOptions = { menCanTakeKings: boolean; mustFinishChain: boolean };
+export const HOUSE_RULES: RuleOptions; // both off
+
+export function legalMoves(board: Board, player: Player, rules: RuleOptions): Move[];
+export function hasMove(board: Board, player: Player, rules: RuleOptions): boolean;
 
 // The next steps for one piece. During a chain, only further jumps by the same piece.
 export type Step = { to: Position; captured: Position | null };
 export type ChainSoFar = { start: Position; captured: Position[] };
-export function nextSteps(board: Board, from: Position, chain: ChainSoFar | null): Step[];
+export function nextSteps(board: Board, from: Position, chain: ChainSoFar | null, rules: RuleOptions): Step[];
 
 // Applies a whole move: removes the captured pieces and promotes a man on the far row.
 export function applyMove(board: Board, move: Move): Board;
@@ -159,11 +171,18 @@ export function applyMove(board: Board, move: Move): Board;
 export type Outcome =
   | { kind: "playing" }
   | { kind: "win"; winner: Player; reason: "noPieces" | "noMoves" };
-export function outcome(board: Board, toMove: Player): Outcome;
+export function outcome(board: Board, toMove: Player, rules: RuleOptions): Outcome;
 
 // Spec section 6.1.5, items 3 and 4. Null when no legal chain matches, which counts as a failure.
-export function findPath(board: Board, player: Player, from: Position, to: Position, takes: Position[]): Move | null;
+export function findPath(board: Board, player: Player, from: Position, to: Position, takes: Position[], rules: RuleOptions): Move | null;
 ```
+
+The options change two places in `rules.ts`, the same two as in the API's move generator:
+
+* `menCanTakeKings`: `canCapture` also lets a man take a king. Every function above uses it, so targets and the end of the game follow the option.
+* `mustFinishChain`: `captureChains` adds a landing square only when no further jump is possible from it. So `legalMoves` and `findPath` refuse a computer move that stops early (spec section 6.2.4, example 37). `nextSteps` does not change, because it gives one jump at a time.
+
+`rules` is a required argument with no default value, so the compiler finds every caller.
 
 `findPath` checks legality and finds the jump order in one step. It searches the chains from `from`, under the same rules as `legalMoves`, for one that ends on `to` and captures exactly the squares in `takes`, in any order. The first one found is used (spec section 6.1.5, item 4, and example 17).
 
@@ -174,6 +193,7 @@ export type Settings = {
   opponent: "twoPlayers" | "computer";
   level: "easy" | "normal" | "hard"; // the API names (spec section 2.4)
   firstPlayer: Player;
+  rules: RuleOptions; // fixed for the whole game (spec section 6.1.1, item 6)
 };
 
 export type Phase =
@@ -214,12 +234,14 @@ export type Action =
 export function newGame(settings: Settings): GameState;
 export function gameReducer(state: GameState, action: Action): GameState;
 export function canUndo(state: GameState): boolean;
+export function canEndTurn(state: GameState): boolean; // during a chain, unless the chain must be finished
 ```
 
 Rules that the reducer enforces:
 
 * **Select.** `select` on the selected piece clears the selection. `select` on another own piece switches to it. Any other square clears the selection. During a chain, `select` and a click on a square that is not a target do nothing (spec sections 6.1.2 and 6.1.3).
 * **Moves and chains.** `chooseTarget` applies one step. When further jumps exist, and the man has not just become a king, the phase keeps `chain` (spec section 6.1.3). Otherwise the turn ends.
+* **End turn.** `canEndTurn` is the one place that decides whether a chain can stop. The reducer ignores `endTurn` when it is false. The controls, the status title and the announcement use it too, so they always agree (spec section 6.1.3, item 7).
 * **End of a turn.** At the end of every turn, the reducer pushes `turnStart` to `history`, then checks `outcome` (spec section 6.1.6, item 1). The next turn's `turnStart` is the board after this turn. Then:
   * if the game is over, the phase becomes `over`;
   * if it is the computer's turn, the phase becomes `computerThinking`;
@@ -251,13 +273,13 @@ export type ApiResult<T> = { ok: true; value: T } | { ok: false; failure: ApiFai
 export type ApiMove = { from: Position; to: Position; takes: Position[] };
 
 // timeLimitMs defaults to 15,000 (section 2). Tests pass a short limit (section 7.1).
-export function getNextMove(board: Board, level: Level, signal: AbortSignal, timeLimitMs?: number): Promise<ApiResult<ApiMove>>;
-export function getTips(board: Board, player: Player, signal: AbortSignal, timeLimitMs?: number): Promise<ApiResult<Position[]>>;
+export function getNextMove(board: Board, level: Level, rules: RuleOptions, signal: AbortSignal, timeLimitMs?: number): Promise<ApiResult<ApiMove>>;
+export function getTips(board: Board, player: Player, rules: RuleOptions, signal: AbortSignal, timeLimitMs?: number): Promise<ApiResult<Position[]>>;
 ```
 
 How the service behaves:
 
-* **Requests.** It sends `{ "Difficulty": level, "Board": board }` and `{ "Board": board, "TipFor": player }` (spec sections 5.1 and 5.2).
+* **Requests.** It sends `{ "Difficulty": level, "Board": board }` and `{ "Board": board, "TipFor": player }` (spec sections 5.1 and 5.2). Each also carries `MenCanTakeKings` and `MustFinishChain`, always both, as `true` or `false` (spec section 5.5).
 * **Body check.** It checks the body by hand, with a small type guard for each response. It returns a typed result and never throws. A library such as Zod is not needed for two small response shapes.
 * **Time limit.** It combines the caller's signal with `AbortSignal.timeout(timeLimitMs)` through `AbortSignal.any` ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static)). This works in every browser that spec section 6.5, item 2 lists.
 * **Who calls it.** `useComputerTurn` calls `getNextMove` while the phase is `computerThinking`. Then it runs `findPath`, and dispatches `computerMoveReceived` or `computerMoveFailed`. Its effect cleanup aborts the request when the phase changes, for example on Give up or New game.
@@ -307,6 +329,8 @@ The board uses the ARIA grid pattern: `role="grid"`, with rows and `gridcell`s, 
 
 Anything that fails a check is discarded (spec section 6.1.8, item 5).
 
+**Games saved before the rule options.** Their settings have no `rules`. `parseSavedGame` adds `HOUSE_RULES` when `rules` is missing, before the checks (spec section 6.1.8, item 9). When `rules` is there but is not two booleans, the game is discarded like any other damaged save. The storage key stays `draughts.game.v1`, because a new key would lose every saved game.
+
 **Theme (`localStorage`, key `draughts.theme`).** `"light"` or `"dark"`, written only when the player uses the light and dark button.
 
 **Storage failures.** Every read and write is wrapped in `try`/`catch`. If storage is not available, the game runs without saving (spec section 6.6, item 10).
@@ -330,6 +354,8 @@ Anything that fails a check is discarded (spec section 6.1.8, item 5).
 | 13 | A captured piece during the person's chain | Fades away at its jump, as the computer's do. `rules.ts` still treats its square as taken until the turn ends. | Matches the API (section 3.2), so both give the same moves. A chain can never land on a square it captured, because landings are an even number of rows from the start and captured pieces an odd number. So fading a captured piece at its jump changes nothing a player can do. | Keeping captured pieces on the board until the turn ends |
 | 14 | Package updates | Dependabot version updates for npm and GitHub Actions, every Monday at 07:00 London time, as `~/.claude/rules/github.md` sets out. A release must be 7 days old before Dependabot proposes it. Minor and patch npm updates come as one pull request, each major update has its own, and all action updates come as one. It ignores `typescript` updates outside the range that `typescript-eslint` supports (decision 1), so it does not open a pull request that cannot install. Section 6 records the security updates. | Keeps spec section 6.5, items 5 and 7 true after the release, at no cost | Updating by hand |
 | 15 | Licence | MIT, for the code only. The README says that the About tribute and the photos are not covered, and stay the owner's. | The repository is public, and `layout.md` lists `LICENSE` as a root file. The owner chose this on 2026-11-15. | No licence (default copyright); MIT for everything, which would let anyone reuse the tribute and the photos |
+| 16 | Where the rule options live | In `Settings`, as one `rules` value, passed to every rules function | The settings are already fixed for a game, saved with it, and carried through Undo. So spec section 6.1.1, item 6 needs no new code. | A second piece of state beside the settings; two separate booleans, which can be swapped by mistake |
+| 17 | The switch control on game setup | A native checkbox with `role="switch"`, drawn in CSS (section 3.6). The owner chose this look on 2027-01-01. | The browser gives the keyboard use, and a screen reader says "on" or "off". No package is needed. | "Off" and "On" buttons like the other choices, which make the card longer; a custom button with its own key handling; a component library |
 
 ### 3.6 Design direction
 
@@ -349,6 +375,9 @@ The owner made these choices between 2026-11-10 and 2026-11-14, from the mockups
 | Wordmark | "Draughts" in Fraunces, weight 600, with the brass crown from the board's frame (the one beside "For Ernest") before it, in `--brass`: as tall as the capitals, with its base on the baseline and a word space before the "D". The crown is hidden from screen readers, so the link's name stays "Draughts". The design shows the word alone, at weight 500. The owner chose this on 2026-11-27, during the T20 sign-off, because the word alone looked too plain. |
 | Status mark | A small picture before the status title: a man, 16 px, in the colour of the player who moves, or the brass crown when a player has won. During the computer's turn, and after its move fails, it is the computer's man. The words beside it still say whose turn it is, so the picture is hidden from screen readers and colour is not the only cue. The light man's edge is `--text-muted` in light mode, and the dark man's edge is `--text-muted` in dark mode, so each shows on the card. From 641 to 719 px wide, the side column is too narrow for the mark: in a game against the computer, it pushes titles such as "The computer is thinking…" to three or four lines, so the controls move. So the mark is hidden at those widths. From 720 px wide, and on a phone, every title fits in two lines with the mark. The owner chose this on 2026-11-27, during the T20 sign-off. |
 | For Ernest on About | The tribute ends with the board frame's mark: the brass crown, then "For Ernest" in Fraunces, 16 px. The words are `--text-muted`, because brass text has too little contrast on the light page (3.7 to 1). The owner chose this on 2026-11-27, during the T20 sign-off. |
+| Rule options on game setup | `docs/design/rule-switches.html`. A group called "Rules" after "Who moves first", with one row for each option: its name, a muted 14 px line under it, and a switch on the right, 44 by 26 px. From 641 to 719 px wide the switch is 38 px wide, so that the names stay on one line. The whole name can be clicked. On or off shows in the position of the knob as well as the colour. The owner chose switches over "Off" and "On" buttons on 2027-01-01. They approved the saved file the same day. On 2027-01-02 the owner approved the wording: "Men can take kings", with "A man can take a king, not only other men.", and "Must keep jumping", with "After a jump, a piece that can jump again has to. The first jump is still your choice." "Must keep jumping" follows How to play, which says "jump again" and never "multi-jump". |
+| Game setup on a laptop | On a window at least 1,000 px wide and less than 860 px high, the setup card has less space between its parts, and its buttons are about 8 px shorter. The values are in `docs/design/rule-switches.html`. The words and the text sizes do not change. Without this, the switches push "Start game" below a 1280 by 720 window in a computer game. The owner chose this on 2027-01-02. |
+| Rule options during a game | A line under the controls names each option that is on, in `--text-muted`, 14 px. It is not shown when both are off. The owner approved it in the same file on 2027-01-01. It is not in the status card, because one more line there pushes part of the board's bottom row off a 320 by 568 screen. |
 | Approved design | `docs/design/site.html`, an interactive mockup of the whole site: the header, game setup, the game in both modes, How to play, About and "page not found". The owner approved the game screen on 2026-11-14, and the whole site on 2026-11-15. It shows the board, the pieces, every mark, the motion, light and dark mode, and the desktop and phone layouts. The comment at the top of the file lists where it differs from the real site. Where it and this plan differ, this plan wins. |
 | Content | Spec section 6.1.11. The How to play text is drafted from spec section 2.1 and approved by the owner. The About tribute starts from `About.js` on `main`, with edits the owner accepts one by one. The owner supplies the photo. |
 
@@ -405,6 +434,7 @@ The wood grain and the shadows use the `rgba` values in the design file. They ar
 | Captured piece | Fades and shrinks to 50%, starting halfway through the jump | 60% of the jump time |
 | Promotion (crowning) | The piece rises and grows (180 ms). The second disc and the brass band appear, and one soft brass ripple spreads out from the piece (420 ms). The piece settles back down with a small dip (260 ms). The owner chose this on 2026-11-14, over a man dropped on top and a band drawn around the edge. The same animation is used for the computer's men. | About 600 ms in all |
 | "Show me" on How to play | The rule pictures use the same slide, capture fade and crowning as the computer's move, then return to the still picture after about 1 s. | The computer's timings |
+| Rule option switch | The knob slides across. Instant with reduced motion. | 180 ms |
 | Reduced motion | When the device asks for reduced motion, slides, lifts and the crowning are instant. Fades stay, shortened to 100 ms. The computer's jumps are still shown one at a time, with the pause, so captures can still be counted. | — |
 
 The design is checked against these choices before the owner signs off (spec section 6.4.1, item 1). The owner decides matters of taste.
@@ -425,6 +455,7 @@ The design is checked against these choices before the owner signs off (spec sec
 | Try again | Sends the same request again. Every request is a read with no side effects, so a repeat is safe. |
 | GetPotentialMoves: any failure above | A short note beside "Show tips": "Tips aren't available right now." The game goes on (spec section 6.1.4, item 4). |
 | GetPotentialMoves: the answer arrives after the board or the turn changed | Ignored. `useTips` aborts the request when the board changes (spec section 6.6, item 15). |
+| The API is older than the web app, and ignores the rule options | Its move may be refused by `findPath`, which shows the failure message and "Try again". The release order prevents this (section 8.4). |
 | `localStorage` throws, or is full | Caught. The game goes on without saving (spec section 6.6, item 10). |
 | Saved data fails the check | Discarded, and game setup is shown (spec section 6.1.8, item 5). |
 | An unexpected exception while drawing | An error boundary around each page shows "Something went wrong" with "New game", which clears the saved game. The header and the other pages keep working. React 19 still needs a class component for an error boundary, and `~/.claude/rules/react.md` forbids class components, so the boundary comes from `react-error-boundary` (6.1.6, which supports React 19). |
@@ -520,6 +551,17 @@ How to tell whether it works:
 | 37 | CI: `npm audit` fails the build on a known vulnerability. The first run is checked by hand against a package with a known advisory. | 6.5 item 5 | Vulnerable packages released |
 | 38 | Component: selecting a piece marks every target square, including the landing square of a jump | 6.1.2 item 2 | Spec 4.1, item 5: the target square not marked |
 | 39 | Component: in a game the computer starts, the request for its move is sent only after the board is on screen, not during the first render | 6.1.5 | Spec 4.1, item 8: the computer's first move starting during drawing |
+| 40 | `legalMoves`, examples 27 to 33, each as a set of moves. Examples 1 to 7 again, with `HOUSE_RULES`. | 2.7; 6.2.4 #27–33 | An option differs from the API, or changes the house rules |
+| 41 | `outcome`, example 36, with the option off and on | 2.7; 6.2.4 #36 | The game ends while a man can still take a king |
+| 42 | `findPath`, example 37: a computer move that stops early is refused, and the whole chain is accepted | 6.1.5 item 3; 6.2.4 #37 | The computer breaks the rule that the player must follow |
+| 43 | Reducer, examples 34 and 35: during a chain that must be finished, `canEndTurn` is false and `endTurn` does nothing. Undo returns to the start of the turn. | 6.1.3 item 7; 6.2.4 #34–35 | A player stops early, or is stuck |
+| 44 | Reducer: the options stay the same after Undo, and to the end of the game | 6.1.1 item 6 | The rules change during a game |
+| 45 | `saved-game.ts`, example 38: a save with no `rules` loads with both off. A save with both on keeps them. A damaged `rules` value is discarded. | 6.1.8 items 5, 9; 6.2.4 #38 | Saved games lost at the release |
+| 46 | `api.ts`: both requests carry both fields, on and off. This replaces the exact body in test 18. | 5.5; 3, goal 7 | The computer or the tips play by other rules |
+| 47 | Component: the setup screen starts with both options off, each can be changed by mouse and keyboard, and New game sets them back to off | 6.1.1 items 1, 2, 5; 6.6 #17 | Wrong defaults |
+| 48 | Component: with a chain that must be finished, there is no "End turn", and the status title and the announcement do not offer to end the turn. The options that are on are named during a game. | 6.1.3 item 7; 6.4.2 item 2 | The screen offers a choice that does nothing |
+| 49 | E2E: a computer game with both options on, with the mocked API, and a refresh part-way. Tests 34 and 35 also cover game setup and the game with both options on. | 6.1.1, 6.1.5, 6.1.8 | The parts work alone, but not together |
+| 50 | Component: How to play names both options, says that both are off by default, and says where to turn them on | 6.1.11 item 3 | A player meets a rule that the site does not explain |
 
 ---
 
@@ -567,6 +609,15 @@ Steps 2.2 and 2.3 are minutes apart. The GitHub documentation ([configuring a pu
 
 **Rollback.** Revert the pull request: the merge to `main` deploys the reverted site. Or re-run an earlier successful run on `main` from the Actions page, which builds and deploys that run's commit. `workflow_dispatch` takes a branch, not a commit, so it cannot deploy an earlier commit by itself. Until `gh-pages` is deleted, the owner can also point Pages back to that branch.
 
+### 8.4 Releasing the rule options
+
+1. The API release comes first, with its own checks (spec section 8, item 7). Until then, no pull request that sends the fields merges, because a merge to `main` deploys.
+2. Send one request with each field to the live API. Replace the draft examples in spec section 5.5 with the captured ones.
+3. The switches merge last of the code changes, after the service sends both fields. The other parts can merge in any order that builds, because nothing can turn an option on before the switches are there. Each merge leaves a complete game on the live site.
+4. The owner plays the games in spec section 9 on the live site.
+
+**Rollback.** As section 8.3. An older web app reads a game saved by the new one, because it ignores the extra setting. That game then goes on under the house rules. If a saved turn has no legal move under them, the player can use Undo, Give up or New game.
+
 ---
 
 ## 9. Risks
@@ -584,3 +635,5 @@ Steps 2.2 and 2.3 are minutes apart. The GitHub documentation ([configuring a pu
 | 9 | The owner's photo or tribute edits come late | Medium | The About page ships with a visible placeholder. The definition of done (spec section 9) lists the owner's sign-off. |
 | 10 | The API is stopped by its cost limit during the work | Low | The tests never call the live API. Only the owner's final games need it. |
 | 11 | Player 2's faded dark men (2.34 to 1) fail WCAG 1.4.11, which spec section 6.5, item 1 requires. axe does not check the contrast of graphics, so no test catches it. | Certain | Closed on 2026-11-23: the owner chose shrink and fade for both players in T11, and approved the exception in spec section 6.5, item 1. |
+| 12 | The setup card gets longer, so on a phone "Start game" is further down | Certain | Measured on a mock-up at 375 by 812. "Start game" ends at 728 px in a two-player game. In a computer game it ends at 819 px, so the player scrolls a little. Before the switches it ended at 528 px and 619 px. On a laptop, tighter spacing keeps the button on the screen: it ends at 665 px on a 1280 by 720 window (section 3.6). A computer game still scrolls on a window lower than about 700 px. |
+| 13 | Players do not see why a move is allowed or refused, because the rules differ between games | Medium | The line under the controls names the options that are on, and How to play explains both. |

@@ -1,9 +1,9 @@
-# Draughts Game web app redesign — Specification
+# Draughts Game web app — Specification
 
 > **What this document is for:** It answers *what are we building, and why?* It is agreed before any design or code, and it is the source of truth for requirements.
 
 Status: Approved
-Last updated: 2026-11-27 (section 6.4.2 item 2: the status note says the last move, approved in T20)
+Last updated: 2027-01-01
 
 ---
 
@@ -11,7 +11,9 @@ Last updated: 2026-11-27 (section 6.4.2 item 2: the status note says the last mo
 
 Draughts Game is a free web game at `https://ollierumbol.github.io/draughtsgame`. Two people can play on one device, or one person can play against the computer at three levels.
 
-This work rebuilds the web app on supported tools, adds automated build, test and deployment, fixes the known defects, and replaces the look and the wording of every page.
+The redesign, released in 2026, rebuilt the web app on supported tools, added automated build, test and deployment, fixed the known defects, and replaced the look and the wording of every page.
+
+The work that started in January 2027 lets the player change two of the rules for a game (section 2.7).
 
 ---
 
@@ -19,7 +21,7 @@ This work rebuilds the web app on supported tools, adds automated build, test an
 
 ### 2.1 House rules
 
-The owner built the game in memory of their grandad, who died in 2020. The game uses the rules they played together. These rules are fixed for this work. They are the same rules that the API follows (source: the Draughts Game Function specification, section 2.1, approved 2026-11-06, with the end-of-game rule changed on 2026-11-15).
+The owner built the game in memory of their grandad, who died in 2020. The game uses the rules they played together. These are the default rules. A player can change two of them for a game, with the rule options in section 2.7. They are the same rules that the API follows (source: the Draughts Game Function specification, section 2.1, approved 2026-11-06, with the end-of-game rule changed on 2026-11-15).
 
 1. Captures are optional. A player may make a normal move when a capture is available.
 2. A capture chain may stop after any jump.
@@ -109,6 +111,25 @@ These decisions were made with the owner before this document was written. They 
 | 2026-11-13 | The page has a light mode and a dark mode. It starts in the device's mode, and a switch on the page changes it. The owner first chose no switch, then asked for one after seeing the mockup on 2026-11-13. |
 | 2026-11-13 | When the computer's move fails, a message and a "Try again" button are shown. |
 | 2026-11-13 | The tribute starts from today's text. Light edits are suggested for the owner to accept or reject one by one. The heading is the name only, with no years. |
+| 2027-01-01 | The player can turn two rule options on and off: "men can take kings" and "must finish a multi-jump" (section 2.7). Forced taking is not part of this work. |
+| 2027-01-01 | The rule options are chosen at game setup, and stay the same until the game ends. |
+
+### 2.7 Rule options
+
+Each option is on or off, and one does not depend on the other. Both are off by default, which gives the house rules in section 2.1. They are the same options that the API follows (source: the Draughts Game Function specification, section 2.7).
+
+| Option | Off (house rule) | On |
+| --- | --- | --- |
+| Men can take kings | A man can capture only men (section 2.1, item 4). | A man can capture men and kings. It still captures forward only. |
+| Must finish a chain | A chain may stop after any jump (section 2.1, item 2). | A piece that has made a jump must keep jumping until it has no further jump. |
+
+"Must finish a chain" is not forced taking:
+
+* The first capture stays optional (section 2.1, item 1).
+* A player who can take in more than one way may choose any of them, not only the one that captures the most pieces.
+* A man that becomes a king still ends its turn (section 2.1, item 6).
+
+The options apply to both players, and to both modes: two players, and against the computer.
 
 ---
 
@@ -122,12 +143,14 @@ These decisions were made with the owner before this document was written. They 
 4. **Rules tested on their own.** Every rule in section 2.1, and every worked example in section 6.2, is checked by an automated test that does not draw the page.
 5. **A new look.** Every page uses the classic wood look (section 2.6), in light and dark mode, from a 320 px wide phone to a large desktop screen. The owner signs off the look.
 6. **Accessible.** Every page meets WCAG 2.2 AA (section 6.5, item 1), with the one exception that section names.
-7. **The final API contract.** The web app asks for the computer's move with `Difficulty` and `Board` only (section 5.1).
+7. **The final API contract.** The web app asks for the computer's move with `Difficulty`, `Board` and the rule options only (sections 5.1 and 5.5).
+8. **Rule options.** The player can turn each rule option in section 2.7 on and off. The web app and the computer then follow the same rules for the whole game.
 
 ### Non-goals
 
-* Rule options, such as "men can take kings" or "force takes". They are a later feature, after this work.
-* Changes to the API. This work needs none. Removing `Version` from the API (its stage 3) is separate backend work, after this release.
+* Forced taking, where a player must capture when they can. "Must finish a chain" (section 2.7) does not add it.
+* Other rule options, such as "flying" kings.
+* Removing `Version` from the API (its stage 3). It is separate backend work.
 * Accounts, online play between two devices, game history, or saved games on a server.
 * Sound.
 * A "suggest my best move" feature, or a tutorial.
@@ -288,6 +311,22 @@ Notes:
 
 GitHub Pages serves the site as static files at `https://ollierumbol.github.io/draughtsgame`. It has no server code.
 
+### 5.5 Rule options in a request
+
+Both endpoints accept two optional fields. The responses do not change. Source: the Draughts Game Function specification, sections 5.4 and 6.1.6. Replace these examples with captured ones when the API is released.
+
+```json
+{ "Difficulty": "hard", "Board": BOARD, "MenCanTakeKings": true, "MustFinishChain": false }
+```
+
+```json
+{ "Board": BOARD, "TipFor": 1, "MenCanTakeKings": true, "MustFinishChain": false }
+```
+
+* A missing field means that the option is off.
+* With `MustFinishChain` on, the tips leave out a square where a chain cannot stop.
+* The API keeps no record of a game, so every request carries both fields.
+
 ---
 
 ## 6. Functional specification
@@ -299,10 +338,13 @@ GitHub Pages serves the site as static files at `https://ollierumbol.github.io/d
 1. THE SYSTEM SHALL let the player choose, before a game:
    * the opponent: two players, or the computer;
    * the level, Easy, Normal or Hard, only when the opponent is the computer;
-   * who moves first.
-2. The choices start as the old web app's defaults: two players, Easy, player 1 first.
+   * who moves first;
+   * each rule option in section 2.7, on or off.
+2. The choices start as the old web app's defaults: two players, Easy, player 1 first. Both rule options start as off.
 3. The setup screen SHALL show one short welcome line that says what the game is, with a link to About.
 4. WHEN the player starts the game, THE SYSTEM SHALL show the starting board (section 2.3), and the chosen first player SHALL move first.
+5. Each rule option SHALL have a short line that says what it does.
+6. The rule options SHALL be set only here. WHEN a game has started, THE SYSTEM SHALL keep its rule options until the game ends, including after Undo and after a refresh. To change them, the player chooses New game. The owner chose this on 2027-01-01.
 
 #### 6.1.2 Taking a turn
 
@@ -312,20 +354,21 @@ GitHub Pages serves the site as static files at `https://ollierumbol.github.io/d
 4. WHEN the player selects another of their own pieces, THE SYSTEM SHALL select that piece instead, except during a chain (section 6.1.3, item 3).
 5. WHEN the player chooses any other square, THE SYSTEM SHALL clear the selection, except during a chain, where it has no effect. It SHALL NOT show an error or a dialog.
 6. A piece with no targets can be selected. It is marked, and no target is marked.
-7. WHEN the player chooses the selected piece again, THE SYSTEM SHALL put it down and clear the selection, except during a chain. During a chain, choosing the piece again has no effect, and only "End turn" or a further jump moves the game on (section 6.1.3). The owner chose this on 2026-11-14.
+7. WHEN the player chooses the selected piece again, THE SYSTEM SHALL put it down and clear the selection, except during a chain. During a chain, choosing the piece again has no effect, and only "End turn", when it is offered, or a further jump moves the game on (section 6.1.3). The owner chose this on 2026-11-14.
 
 #### 6.1.3 Capture chains
 
-1. WHEN a jump ends on a square from which the same piece can jump again, THE SYSTEM SHALL keep the piece selected, mark its next jumps as targets, and show an "End turn" control.
-2. The player may then jump again, or choose "End turn" (section 2.1, item 2).
+1. WHEN a jump ends on a square from which the same piece can jump again, THE SYSTEM SHALL keep the piece selected, mark its next jumps as targets, and show an "End turn" control. Item 7 is the exception.
+2. The player may then jump again, or choose "End turn" (section 2.1, item 2). Item 7 is the exception.
 3. During a chain, the player cannot select another piece.
 4. WHEN no further jump is possible, the turn ends by itself.
 5. WHEN a man reaches the far row, it becomes a king and the turn ends, even if a further jump would be possible (section 2.1, item 6).
 6. No dialog asks whether to take again.
+7. WHEN "must finish a chain" is on (section 2.7), THE SYSTEM SHALL NOT offer "End turn" during a chain. The player jumps again until no further jump is possible. Undo still returns to the start of the turn (section 6.1.7, item 3), because the first capture is optional.
 
 #### 6.1.4 Show tips
 
-1. On a person's turn, a "Show tips" control SHALL ask the API for the tips of the current player (section 5.2) and mark every square in the response.
+1. On a person's turn, a "Show tips" control SHALL ask the API for the tips of the current player, under the rule options of this game (sections 5.2 and 5.5), and mark every square in the response.
 2. While the request runs, the control SHALL show that it is loading.
 3. The tips SHALL be removed when the player hides them, when the turn ends, or when the board changes.
 4. WHEN the request fails, THE SYSTEM SHALL say that tips are not available, and the game SHALL continue.
@@ -334,9 +377,9 @@ GitHub Pages serves the site as static files at `https://ollierumbol.github.io/d
 
 #### 6.1.5 The computer's turn
 
-1. WHEN it is the computer's turn, THE SYSTEM SHALL send the current board and the chosen level to the API (section 5.1). The board sent SHALL contain only the values 0 to 5.
+1. WHEN it is the computer's turn, THE SYSTEM SHALL send the current board, the chosen level and the rule options to the API (sections 5.1 and 5.5). The board sent SHALL contain only the values 0 to 5.
 2. While it waits, THE SYSTEM SHALL show that the computer is thinking.
-3. WHEN the response arrives, THE SYSTEM SHALL check that the move is legal under the house rules for the current board. A move that is not legal SHALL be treated as a failure (section 6.1.9).
+3. WHEN the response arrives, THE SYSTEM SHALL check that the move is legal for the current board, under the house rules and the rule options of this game. A move that is not legal SHALL be treated as a failure (section 6.1.9).
 4. THE SYSTEM SHALL show the computer's move one jump at a time, in an order that is a legal chain and that captures exactly the pieces in `takes`. Each captured piece SHALL be removed at its own jump. When more than one such order exists, any of them may be shown.
 5. A normal move SHALL be shown as one step.
 6. WHEN the computer's man reaches the far row, it SHALL become a king.
@@ -376,6 +419,7 @@ GitHub Pages serves the site as static files at `https://ollierumbol.github.io/d
 6. A finished game SHALL be saved too. A refresh shows the final board, the result and its controls, until "New game" is chosen. The owner chose this on 2026-11-13.
 7. Moving to How to play or About and back SHALL keep the game.
 8. Nothing SHALL be sent to a server, except the requests in section 5.
+9. The saved settings SHALL include the rule options. WHEN a game was saved before the rule options existed, THE SYSTEM SHALL open it with both options off. It SHALL NOT discard that game.
 
 #### 6.1.9 When the API fails
 
@@ -404,6 +448,8 @@ A request fails when there is no response, the response is not the JSON shape in
    4. "Using the game": how to select a piece, move, continue or end a chain, show tips, undo and give up, with the mouse, by touch and with the keyboard.
 
    The page also has links to its three parts at the top, and a link to start a game at the end. Each rule picture, other than the end of the game, has a "Show me" control that plays the move with the board's own motion. A taken man is marked with a dashed ring. The owner chose these on 2026-11-15.
+
+   "Our house rules" also says that the player can change two of the rules, what each option does, and that both are off by default. "Using the game" says where to turn them on. The owner approves the wording.
 4. The How to play text is drafted from section 2.1. The owner approves the wording.
 5. **About** has these parts, in this order:
    1. The heading "Ernest Rumbol", with no years.
@@ -420,7 +466,7 @@ A request fails when there is no response, the response is not the JSON shape in
 
 #### 6.2.1 Rules
 
-Examples 1 to 7 are copied from the Draughts Game Function specification, section 6.2 (examples 3, 4, 17, 18, 19, 20 and 21). "Every other dark square empty" applies to each. The web app's rules SHALL give the same results.
+Both rule options are off in examples 1 to 26. Examples 1 to 7 are copied from the Draughts Game Function specification, section 6.2 (examples 3, 4, 17, 18, 19, 20 and 21). "Every other dark square empty" applies to each. The web app's rules SHALL give the same results.
 
 | # | Board | Expected result | Notes |
 | --- | --- | --- | --- |
@@ -460,6 +506,25 @@ Examples 1 to 7 are copied from the Draughts Game Function specification, sectio
 | 24 | The API is stopped. Computer game, the person moves. | — | The board stays as it was after the person's move. The message and "Try again" are shown. Undo, Give up and New game work. Undo removes the person's move. |
 | 25 | As example 24, then the API is started again. | Try again | The computer's move is shown. The game continues. |
 | 26 | Computer game. The person captures the computer's last piece. | — | "You win" is shown. No API call is made. |
+
+#### 6.2.4 Rule options
+
+Examples 27 to 33 are copied from the Draughts Game Function specification, section 6.2 (examples 22, 23 and 25 to 29). "Every other dark square empty" applies to each board. "Kings" means that men can take kings, and "Finish" means that a chain must be finished. An option that is not named is off. The web app's rules SHALL give the same results.
+
+| # | Board and options | Expected result | Notes |
+| --- | --- | --- | --- |
+| 27 | The board in example 3. Legal moves for player 1, Kings on. | 2 moves: (5,0) with no capture, and (4,3) capturing (5,2) | A man takes a king |
+| 28 | The board in example 2. Legal moves for player 1, Finish on. | 2 moves: (5,0) with no capture, and (2,5) capturing (5,2) and (3,4). Not (4,3). | The normal move stays legal |
+| 29 | Player 1 man at (6,1), player 2 man at (5,2), player 2 king at (3,4). Legal moves for player 1, Finish on. | 2 moves: (5,0) with no capture, and (4,3) capturing (5,2) | The man cannot take the king, so its chain is complete |
+| 30 | The board in example 29, Kings and Finish on | 2 moves: (5,0) with no capture, and (2,5) capturing (5,2) and (3,4) | The two options together |
+| 31 | Player 1 man at (6,3), player 2 men at (5,2), (5,4) and (3,6). Legal moves for player 1, Finish on. | 2 moves: (4,1) capturing (5,2), and (2,7) capturing (5,4) and (3,6) | The player may choose the shorter chain |
+| 32 | Player 1 man at (2,5), player 2 men at (1,4) and (1,2). Legal moves for player 1, Finish on. | 2 moves: (1,6) with no capture, and (0,3) capturing (1,4) | The man becomes a king and stops, although a king could jump (1,2) |
+| 33 | The board in example 5. Legal moves for player 2, Finish on. | 3 moves: (0,1) and (0,3) with no captures, and (1,2) capturing all four | The loop must be finished |
+| 34 | The board in example 2, Finish on. Player 1 selects the man at (6,1), then jumps to (4,3). | Targets (5,0) and (4,3) at first. After the jump, the man stays selected, with target (2,5). "End turn" is not shown. | Section 6.1.3, item 7 |
+| 35 | As example 34, then Undo | The board returns to the start of player 1's turn. Player 1 may choose (5,0) instead. | The first capture is optional |
+| 36 | Player 2 man at (3,2), player 1 king at (4,1), player 1 men at (4,3) and (5,4). Player 2 is to move. | Kings off: player 2 has no legal move, so player 1 wins. Kings on: the game continues, and player 2 can take the king and land on (5,0). | Section 2.1, item 7 |
+| 37 | The board in example 2 with the colours reversed: player 2 man at (1,6), player 1 men at (2,5) and (4,3). Computer game, Finish on. Response: from (1,6) to (3,4), `takes` (2,5). | Treated as a failure. "Try again" is shown. | The computer stopped a chain that it must finish |
+| 38 | A game saved before the rule options existed | Open the page | The same game is shown, with both options off |
 
 ### 6.3 Outcomes and states
 
@@ -501,9 +566,9 @@ The exact wording of each message is drafted with the design and approved by the
    * the board;
    * whose turn it is, or that the computer is thinking, or the result;
    * a note under that: who moves first, until the first move; then the last move, such as "The computer jumped row 3, column 4 to row 5, column 2, taking your man."; the reason for the result; or what to do after a failure. As the design does, the note keeps room for one line and grows with a longer sentence, so the board or the controls can move between turns. The owner chose this on 2026-11-27.
-   * the mode, and the level in a computer game;
+   * the mode, the level in a computer game, and each rule option that is on;
    * the number of pieces each player has captured;
-   * the controls: Show tips, Undo, Give up, New game, and End turn during a chain.
+   * the controls: Show tips, Undo, Give up, New game, and End turn during a chain (section 6.1.3, items 1 and 7).
 3. The board is the largest item on the page. On a phone in portrait it fills the width of the screen, less the page margins.
 4. Each square on the board is at least 24 by 24 CSS pixels at 320 px wide (WCAG 2.2, success criterion 2.5.8).
 5. The board shows these marks, and each looks different from the others: the selected piece, a target, a tip, the keyboard focus, and the computer's last move (section 6.1.5, item 9).
@@ -558,12 +623,14 @@ The content is in section 6.1.11. Each board picture on How to play has a text a
 13. The device switches between light and dark mode during a game. If the player has not used the light and dark button, the page follows. If they have, the page keeps their choice. The game is not affected either way.
 14. The person changes the browser zoom up to 200%. The page still works, with no sideways scrolling at 1280 px wide.
 15. A tips response arrives after the turn has ended or the board has changed. It is ignored.
+16. The web app is open from before a release, so it sends no rule options. The API treats both as off, and the game goes on under the house rules.
+17. The player turns a rule option on, starts a game, then chooses New game. The setup starts with both options off again (section 6.1.1, item 2).
 
 ---
 
 ## 7. Open questions
 
-None. All questions were resolved with the owner on 2026-11-13.
+None. All questions were resolved with the owner, the last one on 2027-01-01.
 
 ---
 
@@ -575,6 +642,7 @@ None. All questions were resolved with the owner on 2026-11-13.
 4. The owner can change the repository's GitHub settings, such as the Pages source and branch rules, when this work needs it.
 5. Nobody depends on the old site's look, its text, or its `gh-pages` branch, other than for the release of this work.
 6. The live site needs the API only for the computer's move and for tips.
+7. The API accepts the rule options (section 5.5) before the web app that sends them is released.
 
 ---
 
@@ -590,5 +658,11 @@ None. All questions were resolved with the owner on 2026-11-13.
 * The automated accessibility check passes as section 6.5, item 1 says, and the keyboard and screen reader games have been played.
 * The owner has played a full game at each level, and a two-player game, on the live site, on a phone and on a desktop.
 * The owner has signed off the look, the How to play text and the About text.
-* The web app sends `Difficulty` and `Board` only, and the API's logs show no failed requests from a normal game.
+* The web app sends the fields in sections 5.1, 5.2 and 5.5 only, and the API's logs show no failed requests from a normal game.
 * `README.md` is true for the new project.
+
+For the rule options (section 2.7):
+
+* Each option can be turned on and off at game setup on the live site, for a two-player game and for a computer game.
+* Examples 27 to 38 pass as automated tests.
+* The owner has played a game against the computer with each option on, and has approved the wording on game setup and How to play.
